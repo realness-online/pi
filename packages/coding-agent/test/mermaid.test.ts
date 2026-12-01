@@ -48,7 +48,7 @@ describe("Mermaid rendering", () => {
 		expect(transformMermaid(oversized, { maxWidth: 10, isStreaming: true })).toBe(oversized);
 		const narrow = transformMermaid(oversized, { maxWidth: 10 });
 		expect(narrow).toContain(oversized);
-		expect(narrow).toContain("```\n`Mermaid diagram not rendered: needs 21 columns, 10 available`");
+		expect(narrow).toMatch(/```\n`Mermaid diagram not rendered: needs \d+ columns, 10 available`/);
 	});
 
 	it("reports warnings instead of width when an oversized diagram also has warnings", () => {

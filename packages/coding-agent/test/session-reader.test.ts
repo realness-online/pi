@@ -29,10 +29,8 @@ const fixture = (suffix: string, tail: string, head = "") => {
 			message: { role: "user", content: "reader proof" },
 		},
 	];
-	const html = head + session_jsonl_to_html(
-		entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n",
-		"reader-fixture",
-	);
+	const html =
+		head + session_jsonl_to_html(entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n", "reader-fixture");
 	const text = html + tail;
 	const compressed = tail.endsWith("\n")
 		? compress_session_chunk(text)

@@ -1259,7 +1259,9 @@ export function convertMessages(
 							field = "reasoning_content";
 						}
 						if (field) {
-							assistantMsg[field] = nonEmptyThinkingBlocks.map((block) => stripControlTokens(block.thinking)).join("\n");
+							assistantMsg[field] = nonEmptyThinkingBlocks
+								.map((block) => stripControlTokens(block.thinking))
+								.join("\n");
 						}
 					}
 				}

@@ -91,7 +91,10 @@ export function createMermaidMarkdownTransformer(options: MermaidTransformerOpti
 			.map((token) => {
 				if (!isMermaid(token)) return token.raw;
 				let art = render(token.text);
-				if (!art || art.width > context.availableWidth) art = buildTall(token.text) ?? art;
+				if (!art || art.width > context.availableWidth) {
+					const tall = buildTall(token.text);
+					if (tall && (!art || tall.width < art.width)) art = tall;
+				}
 				if (!art) return token.raw;
 				const withWarning = (warning: string) => {
 					const styledWarning = options.theme ? options.theme.fg("warning", warning) : warning;
