@@ -18,6 +18,7 @@ import { compress_session_chunk, read_session_gzip } from "./session-gzip.ts";
 import {
 	entryToHtmlLine as entry_to_html_line,
 	type JsonObject,
+	SESSION_STYLE_LINK,
 	sessionHtmlToEntries as session_html_to_entries,
 } from "./session-html.ts";
 
@@ -45,9 +46,18 @@ export const read_html_session = (path: string): JsonObject[] => {
 	return session_html_to_entries(path.endsWith(".gz") ? read_session_gzip(bytes).text : bytes.toString("utf8"));
 };
 
+const writer_markers = new Set<string>();
+
+const remove_writer_markers = (): void => {
+	for (const marker of writer_markers) if (exists_sync(marker)) unlink_sync(marker);
+	writer_markers.clear();
+};
+
 /** Conservative writer marker: compaction waits until this process exits. */
 const mark_writer = (path: string): void => {
 	const marker = `${path}.writer-${process.pid}`;
+	if (writer_markers.size === 0) process.once("exit", remove_writer_markers);
+	writer_markers.add(marker);
 	if (!exists_sync(marker))
 		write_file_sync(marker, JSON.stringify({ pid: process.pid, host: hostname() }), {
 			flag: "wx",
@@ -63,7 +73,10 @@ export const write_compressed_session = (
 	session_id: string,
 	exclusive = false,
 ): void => {
-	const packed = Buffer.concat(entries.map((entry) => encode_session_entry(entry, session_id, path) as Buffer));
+	const packed = Buffer.concat([
+		compress_session_chunk(`${SESSION_STYLE_LINK}\n`),
+		...entries.map((entry) => encode_session_entry(entry, session_id, path) as Buffer),
+	]);
 	const release = lockfile.lockSync(path, { realpath: false });
 	const temporary = `${path}.writing-${random_uuid()}`;
 	try {

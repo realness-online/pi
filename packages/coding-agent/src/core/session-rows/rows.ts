@@ -257,9 +257,12 @@ export function sessionJsonlToHtml(jsonl: string, sessionId: string, owner?: str
 	return html;
 }
 
+/** The stylesheet a session page links, so a browser opens it styled. */
+export const SESSION_STYLE_LINK = '<link rel="stylesheet" href="https://realness.online/style.css">';
+
 export function sessionHtmlToEntries(html: string): JsonObject[] {
 	return html
 		.split("\n")
-		.filter((line) => line.trim())
+		.filter((line) => line.trim() && !line.startsWith(SESSION_STYLE_LINK))
 		.map((line) => htmlLineToEntry(line));
 }

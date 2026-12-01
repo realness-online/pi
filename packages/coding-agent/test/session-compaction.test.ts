@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { join, resolve } from "node:path";
+import { gunzipSync as gunzip_sync } from "node:zlib";
 import lockfile from "proper-lockfile";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { compact_closed_session } from "../src/core/session-compaction.ts";
@@ -35,6 +36,16 @@ afterEach(() => {
 });
 
 describe("closed compressed session compaction", () => {
+	it("opens with the style link, and reads back without it", () => {
+		const text = gunzip_sync(read_file_sync(file)).toString("utf8");
+		expect(text.startsWith('<link rel="stylesheet" href="https://realness.online/style.css">\n')).toBe(true);
+		expect(load_entries_from_file(file)[0]).toMatchObject({ type: "session" });
+	});
+
+	it("removes the writer marker when the writer exits", () => {
+		expect(readdir_sync(directory).filter((name) => name.includes(".writer-"))).toEqual([]);
+	});
+
 	it("compacts an exited writer's history, preserving entries and a byte-exact backup", () => {
 		const before = read_file_sync(file);
 		const entries = load_entries_from_file(file);

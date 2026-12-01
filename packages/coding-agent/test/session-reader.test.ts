@@ -9,14 +9,14 @@ import {
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { compress_session_chunk } from "../src/core/session-gzip.ts";
-import { sessionJsonlToHtml as session_jsonl_to_html } from "../src/core/session-html.ts";
+import { SESSION_STYLE_LINK, sessionJsonlToHtml as session_jsonl_to_html } from "../src/core/session-html.ts";
 
 const scratch = resolve(import.meta.dirname, "../../../../review-v1.2.0/reader-tests");
 const directories: string[] = [];
 afterEach(() => {
 	for (const directory of directories.splice(0)) rm_sync(directory, { recursive: true, force: true });
 });
-const fixture = (suffix: string, tail: string) => {
+const fixture = (suffix: string, tail: string, head = "") => {
 	mkdir_sync(scratch, { recursive: true });
 	const directory = mkdtemp_sync(join(scratch, "reader-"));
 	directories.push(directory);
@@ -29,7 +29,7 @@ const fixture = (suffix: string, tail: string) => {
 			message: { role: "user", content: "reader proof" },
 		},
 	];
-	const html = session_jsonl_to_html(
+	const html = head + session_jsonl_to_html(
 		entries.map((entry) => JSON.stringify(entry)).join("\n") + "\n",
 		"reader-fixture",
 	);
@@ -51,6 +51,16 @@ describe("installed reader live-tail contract", () => {
 	for (const suffix of ["html", "html.gz"]) {
 		it(`reads ${suffix} complete rows without changing an unfinished final row`, () => {
 			const { result, entries } = fixture(suffix, "<article itemscope");
+			expect(result.status, result.stderr).toBe(0);
+			expect(
+				result.stdout
+					.trim()
+					.split("\n")
+					.map((line) => JSON.parse(line)),
+			).toEqual(entries);
+		});
+		it(`reads ${suffix} past the style link`, () => {
+			const { result, entries } = fixture(suffix, "", `${SESSION_STYLE_LINK}\n`);
 			expect(result.status, result.stderr).toBe(0);
 			expect(
 				result.stdout
