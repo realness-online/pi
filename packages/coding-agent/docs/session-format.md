@@ -178,7 +178,7 @@ Emitted when the user changes the thinking/reasoning level.
 
 ### UsageEntry
 
-Records model-attributed usage that is not an assistant message and does not participate in LLM context. `kind` is an arbitrary string identifying the operation; for example, cache warming uses `"cache_warm"`.
+Records model-attributed usage that is not an assistant message and does not participate in LLM context. `kind` is an arbitrary string identifying the operation; for example, cache warming uses `"cache_warm"`. Extensions write usage entries with [`pi.appendUsage()`](extensions.md#piappendusagerecord).
 
 ```json
 {
