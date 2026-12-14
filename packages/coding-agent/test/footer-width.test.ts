@@ -122,6 +122,15 @@ describe("FooterComponent width handling", () => {
 		initTheme(undefined, false);
 	});
 
+	it("renders a session whose assistant message has no usage", () => {
+		const session = createSession({ sessionName: "chat" });
+		const entries = session.sessionManager.getEntries() as unknown as Array<Record<string, unknown>>;
+		entries.push({ type: "message", message: { role: "assistant" } });
+		const footer = new FooterComponent(session, createFooterData(1));
+
+		expect(() => footer.render(80)).not.toThrow();
+	});
+
 	it("keeps all lines within width for wide session names", () => {
 		const width = 93;
 		const session = createSession({ sessionName: "한글".repeat(30) });

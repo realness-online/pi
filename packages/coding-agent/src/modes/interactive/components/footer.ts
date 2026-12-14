@@ -124,7 +124,7 @@ export class FooterComponent implements Component {
 		for (const entry of sessionManager.getEntries()) {
 			if (entry.type === "usage") {
 				addUsageToTotals(usageTotals, entry.usage);
-			} else if (entry.type === "message" && entry.message.role === "assistant") {
+			} else if (entry.type === "message" && entry.message.role === "assistant" && entry.message.usage) {
 				addUsageToTotals(usageTotals, entry.message.usage);
 
 				const latestPromptTokens =
