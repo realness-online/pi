@@ -8,11 +8,14 @@ import {
 	linkSync as link_sync,
 	openSync as open_sync,
 	readFileSync as read_file_sync,
+	readdirSync as readdir_sync,
 	renameSync as rename_sync,
+	rmSync as rm_sync,
 	unlinkSync as unlink_sync,
 	writeFileSync as write_file_sync,
 } from "node:fs";
 import { hostname } from "node:os";
+import { dirname, join } from "node:path";
 import lockfile from "proper-lockfile";
 import { compress_session_chunk, read_session_gzip } from "./session-gzip.ts";
 import {
@@ -46,7 +49,45 @@ export const read_html_session = (path: string): JsonObject[] => {
 	return session_html_to_entries(path.endsWith(".gz") ? read_session_gzip(bytes).text : bytes.toString("utf8"));
 };
 
+/** Unknown hosts or process permissions are treated as live; PID reuse blocks rather than risks compaction. */
+export const writer_is_live = (marker: string): boolean => {
+	const owner: unknown = JSON.parse(read_file_sync(marker, "utf8"));
+	if (
+		!owner ||
+		typeof owner !== "object" ||
+		!("pid" in owner) ||
+		!("host" in owner) ||
+		owner.host !== hostname() ||
+		typeof owner.pid !== "number" ||
+		!Number.isSafeInteger(owner.pid) ||
+		owner.pid <= 0
+	)
+		return true;
+	try {
+		process.kill(owner.pid, 0);
+		return true;
+	} catch (error) {
+		return !(error instanceof Error && "code" in error && error.code === "ESRCH");
+	}
+};
+
 const writer_markers = new Set<string>();
+const swept_directories = new Set<string>();
+
+/** A writer killed before its exit handler leaves its marker; the next writer in the folder removes it. */
+const sweep_dead_writers = (directory: string): void => {
+	if (swept_directories.has(directory)) return;
+	swept_directories.add(directory);
+	for (const name of readdir_sync(directory)) {
+		if (!name.includes(".writer-")) continue;
+		const marker = join(directory, name);
+		let live = true;
+		try {
+			live = writer_is_live(marker);
+		} catch {}
+		if (!live) rm_sync(marker, { force: true });
+	}
+};
 
 const remove_writer_markers = (): void => {
 	for (const marker of writer_markers) if (exists_sync(marker)) unlink_sync(marker);
@@ -56,6 +97,7 @@ const remove_writer_markers = (): void => {
 /** Conservative writer marker: compaction waits until this process exits. */
 const mark_writer = (path: string): void => {
 	const marker = `${path}.writer-${process.pid}`;
+	sweep_dead_writers(dirname(path));
 	if (writer_markers.size === 0) process.once("exit", remove_writer_markers);
 	writer_markers.add(marker);
 	if (!exists_sync(marker))

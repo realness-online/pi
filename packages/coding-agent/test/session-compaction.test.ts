@@ -67,6 +67,18 @@ describe("closed compressed session compaction", () => {
 		expect(readdir_sync(directory).some((name) => name.includes("before-compaction"))).toBe(false);
 	});
 
+	it("removes markers of dead writers in the folder on the next write", () => {
+		const dead = spawn_sync(process.execPath, ["-e", ""]).pid;
+		const stale = join(directory, `other.html.gz.writer-${dead}`);
+		const remote = join(directory, "other.html.gz.writer-remote");
+		write_file_sync(stale, JSON.stringify({ pid: dead, host: hostname() }));
+		write_file_sync(remote, JSON.stringify({ pid: 1, host: "unknown-host" }));
+		SessionManager.open(file).appendMessage({ role: "user", content: "next write", timestamp: Date.now() });
+		const markers = readdir_sync(directory).filter((name) => name.includes(".writer-"));
+		expect(markers).toContain("other.html.gz.writer-remote");
+		expect(markers).not.toContain(`other.html.gz.writer-${dead}`);
+	});
+
 	it("treats an unknown writer host as live", () => {
 		write_file_sync(`${file}.writer-remote`, JSON.stringify({ pid: 1, host: "unknown-host" }));
 		expect(() => compact_closed_session(file)).toThrow(/live writer/);

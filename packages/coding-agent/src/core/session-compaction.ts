@@ -7,34 +7,12 @@ import {
 	unlinkSync as unlink_sync,
 	writeFileSync as write_file_sync,
 } from "node:fs";
-import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { isDeepStrictEqual as is_deep_strict_equal } from "node:util";
 import lockfile from "proper-lockfile";
 import { compress_session_chunk, read_session_gzip } from "./session-gzip.ts";
 import { sessionHtmlToEntries as session_html_to_entries } from "./session-html.ts";
-
-/** Unknown hosts or process permissions are treated as live; PID reuse blocks rather than risks compaction. */
-const writer_is_live = (marker: string): boolean => {
-	const owner: unknown = JSON.parse(read_file_sync(marker, "utf8"));
-	if (
-		!owner ||
-		typeof owner !== "object" ||
-		!("pid" in owner) ||
-		!("host" in owner) ||
-		owner.host !== hostname() ||
-		typeof owner.pid !== "number" ||
-		!Number.isSafeInteger(owner.pid) ||
-		owner.pid <= 0
-	)
-		return true;
-	try {
-		process.kill(owner.pid, 0);
-		return true;
-	} catch (error) {
-		return !(error instanceof Error && "code" in error && error.code === "ESRCH");
-	}
-};
+import { writer_is_live } from "./session-storage.ts";
 
 /** Shared guard for compaction, conversion, and rollback. */
 export const assert_session_closed = (path: string): void => {
